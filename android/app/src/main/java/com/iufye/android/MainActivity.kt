@@ -129,7 +129,6 @@ private fun IufyeApp() {
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNewChat by remember { mutableStateOf(false) }
     var newChatName by remember { mutableStateOf("") }
-    var darkMode by rememberSaveable { mutableStateOf(true) }
     var notifications by remember { mutableStateOf(store.loadBoolean("notifications_enabled", true)) }
     var newChatIsGroup by remember { mutableStateOf(false) }
 
@@ -142,6 +141,7 @@ private fun IufyeApp() {
             openedId = chat.id
             tab = 0
             newChatName = ""
+            newChatIsGroup = false
             showNewChat = false
         }
     }
@@ -210,12 +210,8 @@ private fun IufyeApp() {
                 SettingsRow(Icons.Default.Person, "Мой профиль", "Локальный профиль устройства") { }
                 SettingsRow(Icons.Default.Notifications, "Уведомления", "Настройка локального режима") { notifications = !notifications }
                 Row(Modifier.fillMaxWidth().clickable { notifications = !notifications }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Уведомления", Modifier.weight(1f), color = Color.White)
+                    Text("Локальная настройка уведомлений", Modifier.weight(1f), color = Color.White)
                     Switch(notifications, { notifications = it; store.saveBoolean("notifications_enabled", it) })
-                }
-                Row(Modifier.fillMaxWidth().clickable { darkMode = !darkMode }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Тёмное оформление", Modifier.weight(1f), color = Color.White)
-                    Switch(darkMode, { darkMode = it })
                 }
                 SettingsRow(Icons.Default.Storage, "Хранилище", "Сообщения и чаты хранятся на этом устройстве") { }
                 SettingsRow(Icons.Default.Info, "О приложении", "IUFYE Android • локальная версия 0.2") { }
