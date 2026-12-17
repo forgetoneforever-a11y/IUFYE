@@ -231,6 +231,7 @@ private fun IufyeApp() {
                 messages = messages.filter { it.chatId == activeChat.id },
                 onBack = { openedId = null },
                 onSend = { sendMessage(activeChat.id, it) },
+                onOpenProfile = { openedId = null; tab = 2 },
                 contentPadding = padding
             )
             tab == 0 -> Column(Modifier.fillMaxSize().padding(padding)) {
@@ -335,13 +336,14 @@ private fun ChatScreen(
     messages: List<LocalMessage>,
     onBack: () -> Unit,
     onSend: (String) -> Unit,
+    onOpenProfile: () -> Unit,
     contentPadding: PaddingValues
 ) {
     var draft by rememberSaveable(chat.id) { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(contentPadding).background(Bg)) {
         Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Назад", tint = Accent) }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).clickable(onClick = onOpenProfile)) {
                 Text(chat.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                 Text(if (chat.online) "в сети" else if (chat.isGroup) "группа" else "локальный чат", color = Muted, fontSize = 12.sp)
             }
