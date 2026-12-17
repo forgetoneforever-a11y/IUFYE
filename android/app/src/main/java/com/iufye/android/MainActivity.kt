@@ -52,6 +52,13 @@ private data class LocalMessage(
     val time: String,
     val mine: Boolean
 )
+private data class LocalPost(
+    val id: String,
+    val author: String,
+    val text: String,
+    val time: String,
+    val likes: Int = 0
+)
 
 private class LocalStore(context: Context) {
     private val prefs = context.getSharedPreferences("iufye_local_v1", Context.MODE_PRIVATE)
@@ -80,6 +87,30 @@ private class LocalStore(context: Context) {
         }
         prefs.edit().putString("chats", array.toString()).apply()
     }
+
+    fun loadPosts(): List<LocalPost> {
+        val raw = prefs.getString("wall_posts", null) ?: return listOf(
+            LocalPost("welcome", "IUFYE", "Добро пожаловать на стену IUFYE! Здесь будут появляться записи пользователей и новости сообщества.", "Сегодня")
+        ).also { savePosts(it) }
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).map { i ->
+                val o = array.getJSONObject(i)
+                LocalPost(o.getString("id"), o.getString("author"), o.getString("text"), o.getString("time"), o.optInt("likes"))
+            }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun savePosts(posts: List<LocalPost>) {
+        val array = JSONArray()
+        posts.forEach { p ->
+            array.put(JSONObject().put("id", p.id).put("author", p.author).put("text", p.text).put("time", p.time).put("likes", p.likes))
+        }
+        prefs.edit().putString("wall_posts", array.toString()).apply()
+    }
+
+    fun loadProfileName(): String = prefs.getString("profile_name", "Мой профиль") ?: "Мой профиль"
+    fun saveProfileName(name: String) { prefs.edit().putString("profile_name", name).apply() }
 
     fun loadBoolean(key: String, default: Boolean): Boolean = prefs.getBoolean(key, default)
     fun saveBoolean(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).apply() }
@@ -124,6 +155,8 @@ private fun IufyeApp() {
     val store = remember { LocalStore(context) }
     var chats by remember { mutableStateOf(store.loadChats()) }
     var messages by remember { mutableStateOf(store.loadMessages()) }
+    var posts by remember { mutableStateOf(store.loadPosts()) }
+    var profileName by rememberSaveable { mutableStateOf(store.loadProfileName()) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -131,6 +164,10 @@ private fun IufyeApp() {
     var newChatName by remember { mutableStateOf("") }
     var notifications by remember { mutableStateOf(store.loadBoolean("notifications_enabled", true)) }
     var newChatIsGroup by remember { mutableStateOf(false) }
+    var showNewPost by remember { mutableStateOf(false) }
+    var postDraft by remember { mutableStateOf("") }
+    var showEditProfile by remember { mutableStateOf(false) }
+    var profileDraft by remember { mutableStateOf(profileName) }
 
     fun addChat(name: String, isGroup: Boolean = false) {
         val clean = name.trim()
@@ -143,6 +180,17 @@ private fun IufyeApp() {
             newChatName = ""
             newChatIsGroup = false
             showNewChat = false
+        }
+    }
+    fun publishPost(text: String) {
+        val clean = text.trim()
+        if (clean.isNotEmpty()) {
+            val time = SimpleDateFormat("dd.MM.yyyy • HH:mm", Locale.getDefault()).format(Date())
+            posts = listOf(LocalPost(System.currentTimeMillis().toString(), profileName, clean, time)) + posts
+            store.savePosts(posts)
+            postDraft = ""
+            showNewPost = false
+            tab = 1
         }
     }
     fun sendMessage(chatId: String, text: String) {
@@ -162,14 +210,19 @@ private fun IufyeApp() {
         bottomBar = {
             if (openedId == null) NavigationBar(containerColor = Panel, contentColor = Color.White) {
                 NavigationBarItem(tab == 0, { tab = 0 }, icon = { Icon(Icons.Default.Chat, null) }, label = { Text("Чаты") })
-                NavigationBarItem(tab == 1, { tab = 1 }, icon = { Icon(Icons.Default.Contacts, null) }, label = { Text("Контакты") })
-                NavigationBarItem(tab == 2, { tab = 2 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Настройки") })
+                NavigationBarItem(tab == 1, { tab = 1 }, icon = { Icon(Icons.Default.DynamicFeed, null) }, label = { Text("Лента") })
+                NavigationBarItem(tab == 2, { tab = 2 }, icon = { Icon(Icons.Default.Person, null) }, label = { Text("Профиль") })
+                NavigationBarItem(tab == 3, { tab = 3 }, icon = { Icon(Icons.Default.Contacts, null) }, label = { Text("Контакты") })
+                NavigationBarItem(tab == 4, { tab = 4 }, icon = { Icon(Icons.Default.Settings, null) }, label = { Text("Настройки") })
             }
         },
         floatingActionButton = {
             if (openedId == null && tab == 0) FloatingActionButton(
                 onClick = { showNewChat = true }, containerColor = Accent, contentColor = Color.White
             ) { Icon(Icons.Default.Edit, contentDescription = "Создать чат") }
+            if (openedId == null && (tab == 1 || tab == 2)) FloatingActionButton(
+                onClick = { showNewPost = true }, containerColor = Accent, contentColor = Color.White
+            ) { Icon(Icons.Default.Add, contentDescription = "Новая запись") }
         }
     ) { padding ->
         when {
@@ -198,7 +251,15 @@ private fun IufyeApp() {
                     }
                 }
             }
-            tab == 1 -> Column(Modifier.fillMaxSize().padding(padding)) {
+            tab == 1 -> FeedScreen(posts = posts, profileName = profileName, padding = padding)
+            tab == 2 -> ProfileScreen(
+                profileName = profileName,
+                posts = posts.filter { it.author == profileName },
+                onNewPost = { showNewPost = true },
+                onEdit = { profileDraft = profileName; showEditProfile = true },
+                padding = padding
+            )
+            tab == 3 -> Column(Modifier.fillMaxSize().padding(padding)) {
                 PageTitle("Контакты", "Локальные контакты для проверки интерфейса")
                 listOf("Александр", "Мария", "Илья", "София").forEach { name ->
                     ChatRow(LocalChat("contact_$name", name, online = name == "Александр"), "Нажмите, чтобы создать локальный чат", "", onClick = { addChat(name) })
@@ -207,17 +268,55 @@ private fun IufyeApp() {
             }
             else -> Column(Modifier.fillMaxSize().padding(padding)) {
                 PageTitle("Настройки", "Локальные параметры приложения")
-                SettingsRow(Icons.Default.Person, "Мой профиль", "Локальный профиль устройства") { }
+                SettingsRow(Icons.Default.Person, "Мой профиль", "Локальный профиль устройства") { tab = 2 }
                 SettingsRow(Icons.Default.Notifications, "Уведомления", "Настройка локального режима") { notifications = !notifications }
                 Row(Modifier.fillMaxWidth().clickable { notifications = !notifications }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Локальная настройка уведомлений", Modifier.weight(1f), color = Color.White)
                     Switch(notifications, { notifications = it; store.saveBoolean("notifications_enabled", it) })
                 }
                 SettingsRow(Icons.Default.Storage, "Хранилище", "Сообщения и чаты хранятся на этом устройстве") { }
-                SettingsRow(Icons.Default.Info, "О приложении", "IUFYE Android • локальная версия 0.2") { }
+                SettingsRow(Icons.Default.Info, "О приложении", "IUFYE Android • локальная версия 0.3") { }
             }
         }
     }
+
+    if (showNewPost) AlertDialog(
+        onDismissRequest = { showNewPost = false },
+        containerColor = Panel,
+        title = { Text("Новая запись") },
+        text = {
+            OutlinedTextField(
+                value = postDraft, onValueChange = { postDraft = it },
+                modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 7,
+                placeholder = { Text("Что у вас нового?") }
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { publishPost(postDraft) }, enabled = postDraft.isNotBlank()) { Text("Опубликовать") }
+        },
+        dismissButton = { TextButton(onClick = { showNewPost = false }) { Text("Отмена") } }
+    )
+
+    if (showEditProfile) AlertDialog(
+        onDismissRequest = { showEditProfile = false },
+        containerColor = Panel,
+        title = { Text("Имя профиля") },
+        text = { OutlinedTextField(value = profileDraft, onValueChange = { profileDraft = it }, singleLine = true) },
+        confirmButton = {
+            TextButton(onClick = {
+                val clean = profileDraft.trim()
+                if (clean.isNotEmpty()) {
+                    val oldName = profileName
+                    profileName = clean
+                    store.saveProfileName(clean)
+                    posts = posts.map { if (it.author == oldName) it.copy(author = clean) else it }
+                    store.savePosts(posts)
+                }
+                showEditProfile = false
+            }) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onClick = { showEditProfile = false }) { Text("Отмена") } }
+    )
 
     if (showNewChat) AlertDialog(
         onDismissRequest = { showNewChat = false },
@@ -315,3 +414,94 @@ private fun EmptyState(title: String, subtitle: String) {
         Text(subtitle, color = Muted, fontSize = 13.sp)
     }
 }
+
+@Composable
+private fun FeedScreen(posts: List<LocalPost>, profileName: String, padding: PaddingValues) {
+    Column(Modifier.fillMaxSize().padding(padding)) {
+        PageTitle("Новости", "Последние записи сообщества и пользователей")
+        if (posts.isEmpty()) {
+            EmptyState("Пока записей нет", "Нажмите +, чтобы опубликовать первую запись.")
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(posts, key = { it.id }) { post -> PostCard(post) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(
+    profileName: String,
+    posts: List<LocalPost>,
+    onNewPost: () -> Unit,
+    onEdit: () -> Unit,
+    padding: PaddingValues
+) {
+    Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(
+            Modifier.fillMaxWidth().background(Panel).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(Modifier.size(86.dp).clip(CircleShape).background(Color(0xFF29465A)), contentAlignment = Alignment.Center) {
+                Text(profileName.take(1).uppercase(), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(profileName, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Профиль IUFYE", color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = onEdit) { Icon(Icons.Default.Edit, null); Spacer(Modifier.width(6.dp)); Text("Изменить") }
+                Button(onClick = onNewPost, colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
+                    Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Запись")
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Мои записи", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text(posts.size.toString(), color = Muted, fontSize = 13.sp)
+        }
+        if (posts.isEmpty()) EmptyState("Записей пока нет", "Ваши публикации будут отображаться здесь.")
+        else LazyColumn(
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(posts, key = { it.id }) { post -> PostCard(post) }
+        }
+    }
+}
+
+@Composable
+private fun PostCard(post: LocalPost) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF29465A)), contentAlignment = Alignment.Center) {
+                Text(post.author.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(post.author, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(post.time, color = Muted, fontSize = 11.sp)
+            }
+            Icon(Icons.Default.MoreHoriz, null, tint = Muted)
+        }
+        Text(post.text, color = Color(0xFFE7EDF3), fontSize = 15.sp, lineHeight = 21.sp)
+        HorizontalDivider(color = Color(0xFF263746))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.FavoriteBorder, null, tint = Muted, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(post.likes.toString(), color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.width(20.dp))
+            Icon(Icons.Default.ChatBubbleOutline, null, tint = Muted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Комментировать", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
