@@ -1,35 +1,40 @@
 # IUFYE Android
 
-Native Android client built with Kotlin and Jetpack Compose.
+Native Android client for the existing IUFYE project. This is the Android app module, not a separate web wrapper.
 
-## Requirements
+## Open locally
 
-- Android Studio (current stable)
-- JDK 17
-- Android SDK 35
+1. Install Android Studio and JDK 17.
+2. Open the `android/` folder in Android Studio.
+3. Let Android Studio install the Android SDK 35 platform and sync Gradle.
+4. Run the `app` configuration on an emulator or a connected Android phone.
 
-## Open and run
+## Local-first milestone
 
-Open the `android/` directory in Android Studio, allow Gradle sync, then run the `app` configuration on an emulator or Android device.
+The current app is a native Kotlin + Jetpack Compose prototype. It now includes:
 
-## Current status: 0.1.0 foundation
+- Telegram-inspired dark chat list and bottom navigation.
+- Local search through chat names.
+- Opening a conversation and composing messages.
+- Local message history and chat list persisted on the device with Android SharedPreferences.
+- Creating a new local conversation.
+- A contacts preview that can start a local conversation.
+- Settings screen and basic local notification preference control.
 
-- Native Android Gradle project
-- Jetpack Compose dark Telegram-inspired shell
-- Chat list with local demo entries
-- Local chat search
-- Placeholder contacts and settings tabs
-- Conversation screen shell
+All chats and messages created in this milestone stay on the same device. They are not delivered to another person, synchronized, encrypted end-to-end, or backed up to the IUFYE server.
 
-## Not connected yet
+## Not implemented yet
 
-The current UI uses local demonstration data. It does not yet authenticate users, send network messages, upload media, or receive push notifications. Those features will be implemented against the existing IUFYE Express + Socket.IO + PostgreSQL backend. Never put database passwords, service-role keys, or private API secrets in the Android app.
+- Registration, login, account recovery, and server-side sessions.
+- Real contact/user search.
+- Network message delivery and synchronization.
+- Group membership and server-managed groups.
+- Media/file/voice uploads.
+- Calls and push notifications.
+- End-to-end encryption.
 
-## Planned implementation order
+These features will be integrated with the existing IUFYE Express + Socket.IO + PostgreSQL backend. The Android app must never contain database credentials, private signing secrets, or server service-role keys.
 
-1. Backend schema, authentication, and authorization.
-2. Android sign-up/login and session persistence.
-3. Conversations and persistent message history.
-4. Socket.IO real-time delivery and read receipts.
-5. Media uploads and voice messages.
-6. Push notifications, groups, privacy controls, and hardening.
+## Build status
+
+The source has been updated in the `feature/android-native` branch. A successful Android/Gradle build has not yet been verified in this environment. Verify Gradle sync and build in Android Studio before treating an APK as installable.
