@@ -81,6 +81,9 @@ private class LocalStore(context: Context) {
         prefs.edit().putString("chats", array.toString()).apply()
     }
 
+    fun loadBoolean(key: String, default: Boolean): Boolean = prefs.getBoolean(key, default)
+    fun saveBoolean(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).apply() }
+
     fun loadMessages(): List<LocalMessage> {
         val raw = prefs.getString("messages", "[]") ?: "[]"
         return try {
@@ -127,12 +130,13 @@ private fun IufyeApp() {
     var showNewChat by remember { mutableStateOf(false) }
     var newChatName by remember { mutableStateOf("") }
     var darkMode by rememberSaveable { mutableStateOf(true) }
-    var notifications by rememberSaveable { mutableStateOf(true) }
+    var notifications by remember { mutableStateOf(store.loadBoolean("notifications_enabled", true)) }
+    var newChatIsGroup by remember { mutableStateOf(false) }
 
-    fun addChat(name: String) {
+    fun addChat(name: String, isGroup: Boolean = false) {
         val clean = name.trim()
         if (clean.isNotEmpty()) {
-            val chat = LocalChat("local_" + System.currentTimeMillis(), clean)
+            val chat = LocalChat("local_" + System.currentTimeMillis(), clean, isGroup = isGroup)
             chats = listOf(chat) + chats
             store.saveChats(chats)
             openedId = chat.id
@@ -207,7 +211,7 @@ private fun IufyeApp() {
                 SettingsRow(Icons.Default.Notifications, "Уведомления", "Настройка локального режима") { notifications = !notifications }
                 Row(Modifier.fillMaxWidth().clickable { notifications = !notifications }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Уведомления", Modifier.weight(1f), color = Color.White)
-                    Switch(notifications, { notifications = it })
+                    Switch(notifications, { notifications = it; store.saveBoolean("notifications_enabled", it) })
                 }
                 Row(Modifier.fillMaxWidth().clickable { darkMode = !darkMode }.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Тёмное оформление", Modifier.weight(1f), color = Color.White)
