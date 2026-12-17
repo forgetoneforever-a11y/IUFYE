@@ -230,7 +230,8 @@ private fun IufyeApp() {
                 chat = activeChat,
                 messages = messages.filter { it.chatId == activeChat.id },
                 onBack = { openedId = null },
-                onSend = { sendMessage(activeChat.id, it) }
+                onSend = { sendMessage(activeChat.id, it) },
+                contentPadding = padding
             )
             tab == 0 -> Column(Modifier.fillMaxSize().padding(padding)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -329,9 +330,15 @@ private fun IufyeApp() {
 }
 
 @Composable
-private fun ChatScreen(chat: LocalChat, messages: List<LocalMessage>, onBack: () -> Unit, onSend: (String) -> Unit) {
+private fun ChatScreen(
+    chat: LocalChat,
+    messages: List<LocalMessage>,
+    onBack: () -> Unit,
+    onSend: (String) -> Unit,
+    contentPadding: PaddingValues
+) {
     var draft by rememberSaveable(chat.id) { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().background(Bg)) {
+    Column(Modifier.fillMaxSize().padding(contentPadding).background(Bg)) {
         Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Назад", tint = Accent) }
             Column(Modifier.weight(1f)) {
